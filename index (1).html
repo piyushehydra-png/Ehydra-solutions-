@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IoT Studio</title>
+<meta name="claude:search" content="Ehydra IoT Solutions is an IoT workspace for NodeMCU and Arduino projects. Type a project name to get AI code, libraries and wiring, edit code, choose a board, view a simulated output screen and chat with an AI helper. Dark glowing design.">
+<link rel="icon" href="logo.png">
+<style>
+:root{--bg:#070606;--card:#131010;--text:#f3e7df;--line:#4a342a;color-scheme:dark;--g:linear-gradient(120deg,#8f5339,#e6b094,#a9674a)}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:14px}
+h1{margin:8px 0;font-size:30px;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+nav a{padding:8px 14px;border-radius:20px;border:1px solid var(--line);color:var(--text);text-decoration:none;white-space:nowrap}
+nav a.on{background:var(--g);color:#160d08;border:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid a{color:var(--text);text-decoration:none;margin:0}
+input,select,textarea,button{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:11px;width:100%;margin:4px 0}
+button{background:var(--g);color:#160d08;font-weight:600;border:0;cursor:pointer}
+textarea{font:13px monospace}
+pre{white-space:pre-wrap;word-break:break-word;margin:6px 0}
+#screen{background:#050b08;color:#54f08b;border-radius:12px;padding:14px;min-height:200px}
+.msg{padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-break:break-word;margin:8px 0;border:1px solid var(--line)}
+.me{background:var(--bg);margin-left:40px}
+[hidden]{display:none}
+</style>
+<main>
+<header style="text-align:center"><img src="logo.png" alt="Ehydra logo" width="130" height="130"><h1>Ehydra IoT Solutions</h1></header>
+<nav><a href="#home">Home</a><a href="#code">Code</a><a href="#output">Output</a><a href="#libs">Libraries</a><a href="#boardpage">My Board</a><a href="#ai">AI</a></nav>
+
+<div id="home" class="page">
+<p><b>From project idea to code, libraries and wiring, with AI.</b></p>
+<div class="card"><h2>AI setup</h2><input id="key" type="password" placeholder="Your Anthropic API key" autocomplete="off"><small>Kept only in this browser tab and sent only to Anthropic.</small></div>
+<div class="card"><h2>What shall we build today?</h2><input id="project" placeholder="Project name, e.g. Smart dustbin"><button id="make">✦ Build project with AI</button><p id="status"></p></div>
+<div class="grid"><a class="card" href="#code">⌨️ Code<br><small>Board and editor</small></a><a class="card" href="#output">🖥️ Output<br><small>Screen preview</small></a><a class="card" href="#libs">📚 Libraries<br><small>Install commands</small></a><a class="card" href="#ai">✨ AI<br><small>Ask anything</small></a></div>
+<div class="card"><h2>How it works</h2><p>1. Enter your project name.<br>2. AI suggests code, libraries and wiring.<br>3. Review the code and preview the expected output.<br>4. Copy it into Arduino IDE and upload to your board.</p></div>
+<div class="card"><h2>Roadmap</h2><p>✅ Now: AI code, wiring guidance, library commands, AI chat<br>🔜 Next: online compile and wireless (OTA) upload<br>🔜 Later: user logins and a components library</p></div>
+</div>
+
+<div id="code" class="page card"><h2>Code</h2><select id="board"><option>NodeMCU ESP8266</option><option>Arduino Uno</option><option>Arduino Mega</option></select><textarea id="src" rows="16" spellcheck="false" placeholder="Build a project from Home or write code here"></textarea><button id="copy">Copy code</button><h3>Wiring</h3><pre id="wiring">Appears after you build a project.</pre></div>
+
+<div class="page card" id="boardpage"><h2>My Board</h2><p><small>Connect to your board's WiFi first.</small></p><input id="ip" value="192.168.4.1"><button id="open">Open Board</button><button id="upd">Upload .bin file</button></div>
+<div id="output" class="page card"><h2>Output screen</h2><p><small>This is an AI prediction, not output from a real board.</small></p><pre id="screen">&gt; Waiting for code…</pre><button id="run">Preview output</button></div>
+
+<div id="libs" class="page card"><h2>Libraries</h2><p><small>Run these commands on your PC. This page does not install anything itself.</small></p><pre id="cmds">No libraries yet.</pre></div>
+
+<div id="ai" class="page card"><h2>✨ AI helper</h2><div id="chat"></div><textarea id="q" rows="3" placeholder="Ask about errors, wiring or projects (any language)…"></textarea><button id="ask">Send</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function route(){const n=location.hash.slice(1);const cur=['code','output','libs','ai','boardpage'].includes(n)?n:'home';
+document.querySelectorAll('.page').forEach(p=>p.hidden=p.id!==cur);
+document.querySelectorAll('nav a').forEach(a=>a.className=a.hash==='#'+cur?'on':'')}
+addEventListener('hashchange',route);route();
+async function call(prompt){
+const key=$('key').value.trim();if(!key)throw{message:'Enter your API key on the Home page.'};
+const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-5-6',max_tokens:8000,messages:[{role:'user',content:prompt}]})});
+const d=await r.json();if(!r.ok)throw{message:d.error&&d.error.message||r.status};
+return d.content.map(b=>b.text||'').join('')}
+const ai=async(p,o)=>{const text=await call(p);if(o&&o.onText)o.onText({text});return{text}};
+ai.json=async p=>{const t=await call(p);return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))};
+try{$('key').value=sessionStorage.key_||''}catch(e){}
+$('key').oninput=()=>{try{sessionStorage.key_=$('key').value}catch(e){}};
+async function run(btn,show,fn){btn.disabled=true;show('✦ AI is thinking…');
+try{await fn(ai)}
+catch(e){show('Failed: '+(e.message||e.code))}btn.disabled=false}
+const say=t=>$('status').textContent=t;
+$('make').onclick=()=>{const name=$('project').value.trim();if(!name)return say('Enter a project name first.');
+run($('make'),say,async ai=>{
+const r=await ai.json(`IoT project "${name}" for board ${$('board').value}. Reply only JSON: {"code":"complete Arduino sketch","libs":["exact Arduino Library Manager names needing install"],"wiring":"pin by pin wiring and working, plain text, with safety notes, written in the language and script of the project name (English if unclear)"}`);
+$('src').value=r.code||'';$('wiring').textContent=r.wiring||'';
+$('cmds').textContent=(r.libs||[]).map(l=>'arduino-cli lib install "'+String(l).replace(/"/g,'')+'"').join('\n')||'No extra libraries needed.';
+$('screen').textContent='> Code ready. Press Preview.';save();say('Done! Check the Code and Libraries sections.')})};
+$('run').onclick=()=>{const t=$('screen');if(!$('src').value.trim())return t.textContent='> Write some code first.';
+run($('run'),x=>t.textContent=x,async ai=>{await ai(`Predict the Serial Monitor or display output of this ${$('board').value} sketch. Show compile errors if you see any. Only plain text, max 15 lines.\n\n${$('src').value}`,{onText:({text})=>t.textContent=text})})};
+$('ask').onclick=()=>{const q=$('q').value.trim();if(!q)return;
+const add=(t,c)=>{const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').append(d);return d};
+const past=$('chat').innerText.slice(-3000);add(q,'me');const a=add('','');$('q').value='';
+run($('ask'),x=>a.textContent=x,async ai=>{await ai(`You are an IoT helper. Reply in the same language and script as the question. Plain text, concise. Give corrected code and library names when needed.\nBoard: ${$('board').value}\nCode:\n${$('src').value}\nEarlier chat:\n${past}\nQuestion: ${q}`,{cache:false,onText:({text})=>a.textContent=text})})};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('src').value);$('copy').textContent='Copied ✓'}catch(e){$('src').select();$('copy').textContent='Selected, now copy it'}};
+$('open').onclick=()=>window.open('http://'+$('ip').value.trim()+'/','_blank');
+$('upd').onclick=()=>window.open('http://'+$('ip').value.trim()+'/update','_blank');
+const keys=['src','wiring','cmds','project','board'],field=['src','project','board'];
+function save(){try{localStorage.studio=JSON.stringify(keys.map(k=>field.includes(k)?$(k).value:$(k).textContent))}catch(e){}}
+try{JSON.parse(localStorage.studio).forEach((v,i)=>{const k=keys[i];field.includes(k)?$(k).value=v:$(k).textContent=v})}catch(e){}
+$('src').oninput=$('board').onchange=save;
+</script>
+</html>
